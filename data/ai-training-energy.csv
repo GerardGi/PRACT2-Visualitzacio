@@ -1,0 +1,16 @@
+Model,Organization,Year,Training_GWh,Params_B,Domain
+GPT-2,OpenAI,2019,0.028,1.5,Language
+T5-11B,Google,2020,0.47,11,Language
+GPT-3,OpenAI,2020,1.29,175,Language
+Switch Transformer,Google,2021,0.82,1571,Language
+Gopher,DeepMind,2021,3.20,280,Language
+Megatron-Turing NLG,Microsoft,2022,5.10,530,Language
+PaLM 540B,Google,2022,7.10,540,Language
+LLaMA 1 65B,Meta,2023,6.50,65,Language
+GPT-4,OpenAI,2023,50.00,1760,Multimodal
+LLaMA 2 70B,Meta,2023,5.80,70,Language
+Gemini 1.0 Ultra,Google,2023,12.00,540,Multimodal
+Llama 3.1 405B,Meta,2024,21.60,405,Language
+Gemini 1.5 Pro,Google,2024,8.00,340,Multimodal
+Claude 3 Opus,Anthropic,2024,15.00,400,Multimodal
+Gemini 2.0 Flash,Google,2025,8.50,200,Multimodal

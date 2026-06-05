@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La bombolla de la IA · Creixement, energia i inversió</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,400&family=Spline+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================================
+   SISTEMA DE DISSENY — tema editorial clar, paleta Okabe-Ito
+   ========================================================================== */
+:root {
+  --paper:      #faf8f3;
+  --paper-2:    #f1ede3;
+  --ink:        #1c1a17;
+  --ink-soft:   #47413b;
+  --rule:       #d8d2c4;
+  --accent:     #b5482e;
+  --grid:       #e6e1d6;
+  --sidebar-w:  272px;
+
+  --c-language:   #0072b2;
+  --c-vision:     #009e73;
+  --c-multimodal: #d55e00;
+  --c-audio:      #cc79a7;
+  --c-image:      #e69f00;
+  --c-other:      #999999;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Spline Sans", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+h1, h2, h3, .display { font-family: "Fraunces", Georgia, serif; }
+
+/* --- Hero ----------------------------------------------------------------- */
+header.hero {
+  padding: 3.5rem 2rem 2rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.kicker {
+  font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent); font-weight: 600; margin: 0 0 0.8rem;
+}
+header.hero h1 {
+  font-size: clamp(2.8rem, 6vw, 5rem); line-height: 1.02; margin: 0 0 1rem;
+  font-weight: 900; letter-spacing: -0.02em; max-width: 18ch;
+}
+header.hero h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 1.1rem; color: var(--ink-soft); max-width: 72ch; margin: 0 0 1rem;
+}
+.byline {
+  font-size: 0.82rem; color: var(--ink-soft); letter-spacing: 0.02em;
+  border-top: 1px solid var(--rule); padding-top: 0.9rem; max-width: 60ch;
+}
+
+/* --- App Shell: sidebar fixa + content ------------------------------------ */
+.app-shell { display: block; }
+
+/* --- Sidebar (position: fixed — sempre visible des de dalt) --------------- */
+.sidebar {
+  position: fixed; top: 0; left: 0;
+  width: var(--sidebar-w); height: 100vh;
+  overflow-y: auto; scrollbar-width: none;  /* sense scrollbar visible */
+  border-right: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 1.4rem 1.1rem 1.4rem;
+  display: flex; flex-direction: column; gap: 1.4rem;
+  z-index: 100;
+  transition: width 0.25s ease;
+}
+.sidebar::-webkit-scrollbar { display: none; }
+
+/* Inner wrapper per al fade en col·lapsar */
+.sidebar-inner {
+  display: flex; flex-direction: column; gap: 1.4rem;
+  transition: opacity 0.15s; min-width: 0; flex: 1;
+}
+
+/* Botó toggle: FIXED, sempre visible independentment del sidebar */
+.sidebar-toggle {
+  position: fixed;
+  top: 1.1rem;
+  left: calc(var(--sidebar-w) - 14px);  /* centrat sobre el límit del sidebar */
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--paper); border: 1px solid var(--rule);
+  cursor: pointer; z-index: 102; font-size: 0.75rem; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-soft); box-shadow: 0 1px 6px rgba(0,0,0,0.15);
+  transition: left 0.25s ease, transform 0.25s ease, color 0.15s;
+  font-family: inherit; padding: 0;
+}
+.sidebar-toggle:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Estat col·lapsat */
+body.sidebar-collapsed .sidebar         { width: 0 !important; padding: 0; overflow: hidden; }
+body.sidebar-collapsed .sidebar-inner   { opacity: 0; pointer-events: none; }
+body.sidebar-collapsed .sidebar-toggle  { left: 6px; transform: rotate(180deg); }
+body.sidebar-collapsed .sidebar-resizer { display: none; }
+body.sidebar-collapsed .content         { margin-left: max(36px, calc((100vw - 960px) / 2)) !important; }
+.sidebar-brand .kicker { font-size: 0.64rem; margin: 0; }
+.sidebar-brand p {
+  font-family: "Fraunces", serif; font-weight: 900; font-size: 1.05rem;
+  line-height: 1.1; margin: 0.3rem 0 0; color: var(--ink);
+}
+.sidebar-label {
+  font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-soft); font-weight: 600; margin: 0 0 0.55rem;
+}
+.sidebar-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sidebar-nav a {
+  display: block; padding: 0.48rem 0 0.48rem 0.8rem;
+  color: var(--ink-soft); text-decoration: none;
+  font-size: 0.86rem; font-weight: 500;
+  border-left: 2px solid transparent; transition: all 0.18s;
+}
+.sidebar-nav a:hover { color: var(--ink); border-left-color: var(--rule); }
+.sidebar-nav a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.sidebar-nav .nav-sep { margin-top: 0.5rem; }
+
+/* Filtres al sidebar */
+.sidebar-filters .filter-group { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }
+.sidebar-filters label {
+  font-size: 0.68rem; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--ink-soft); font-weight: 600;
+}
+.sidebar-filters select, .sidebar-filters input[type="range"] {
+  font-family: inherit; font-size: 0.85rem; padding: 0.35rem 0.55rem;
+  border: 1px solid var(--rule); border-radius: 3px; background: var(--paper-2);
+  color: var(--ink); width: 100%;
+}
+.year-readout { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+.filter-actions { display: flex; gap: 0.45rem; margin-top: 0.25rem; }
+.filter-reset {
+  font-family: inherit; font-size: 0.78rem; padding: 0.4rem 0.7rem;
+  background: var(--ink); color: var(--paper); border: none; border-radius: 3px;
+  cursor: pointer; font-weight: 500; flex: 1;
+}
+.filter-reset:hover { background: var(--accent); }
+.btn-animate {
+  font-family: inherit; font-size: 0.78rem; padding: 0.4rem 0.7rem;
+  background: var(--paper-2); color: var(--ink); border: 1px solid var(--rule);
+  border-radius: 3px; cursor: pointer; font-weight: 500; flex: 1;
+}
+.btn-animate:hover { border-color: var(--ink); }
+#active-filter-pill {
+  display: none; margin-top: 0.55rem; font-size: 0.76rem;
+  background: var(--accent); color: var(--paper);
+  padding: 0.28rem 0.65rem; border-radius: 3px; cursor: pointer;
+  font-weight: 500;
+}
+#active-filter-pill:hover { opacity: 0.85; }
+
+/* Stats al sidebar */
+.sidebar-stats { flex-shrink: 0; }
+.stat-row { display: flex; align-items: baseline; gap: 0.45rem; margin-bottom: 0.35rem; }
+.stat-num {
+  font-family: "Fraunces", serif; font-size: 1.45rem; font-weight: 900; color: var(--ink);
+  line-height: 1; min-width: 4ch; text-align: right;
+}
+.stat-desc { font-size: 0.76rem; color: var(--ink-soft); }
+
+/* --- Contingut principal (compensació per la sidebar fixa, centrat) ------- */
+.content {
+  /* Centra el bloc en l'espai disponible a la dreta de la sidebar */
+  margin-left: max(calc(var(--sidebar-w) + 6px), calc((100vw - 960px) / 2));
+  margin-right: 0;
+  /* Padding horitzontal fluid: gran en pantalles amples, mínim en estretes */
+  padding: 0 clamp(1.2rem, 4vw, 3.5rem) 4rem;
+  /* Ample màxim del text principal */
+  max-width: 960px;
+  min-width: 0;
+  /* Escalat de tipografia basat en l'ample del contenidor */
+  container-type: inline-size;
+  container-name: main-content;
+}
+
+/* Hero dins content: ple ample fins als marges del content */
+header.hero {
+  padding-top: 3rem; padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 0;
+}
+
+/* --- Seccions d'eix ------------------------------------------------------- */
+section.axis { padding: 3.5rem 0 1.5rem; scroll-margin-top: 24px; }
+section.axis + section.axis { border-top: 1px solid var(--rule); }
+.axis-num {
+  font-family: "Fraunces", serif; font-size: 0.86rem; color: var(--accent);
+  font-weight: 600; letter-spacing: 0.1em; margin: 0 0 0.2rem;
+}
+section.axis h2 {
+  font-size: clamp(1.85rem, 3.8vw, 2.7rem); margin: 0.2rem 0 0.8rem;
+  font-weight: 700; letter-spacing: -0.01em; max-width: 22ch;
+}
+.axis-intro { font-size: 1.03rem; color: var(--ink-soft); max-width: 65ch; margin-bottom: 1.75rem; }
+
+/* --- Grafico cards -------------------------------------------------------- */
+.chart-card {
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 1.75rem 1.5rem; margin-bottom: 2.5rem;
+  position: relative; transition: box-shadow 0.18s;
+}
+.chart-card:hover { box-shadow: 0 2px 18px rgba(0,0,0,0.09); }
+.chart-question {
+  font-size: 0.82rem; color: var(--accent); font-weight: 700;
+  letter-spacing: 0.06em; margin: 0 0 0.55rem; text-transform: uppercase;
+}
+.chart-title { font-family: "Fraunces", serif; font-size: 1.18rem; font-weight: 700; margin: 0 0 0.35rem; }
+.chart-sub { font-size: 0.87rem; color: var(--ink-soft); margin: 0 0 1rem; line-height: 1.55; }
+
+/* --- Insight boxes --------------------------------------------------------- */
+.insight-box {
+  margin-top: 1.25rem; padding: 0.9rem 1.2rem 0.9rem 1.4rem;
+  border-left: 3px solid var(--accent); background: var(--paper-2);
+  border-radius: 0 4px 4px 0; font-size: 0.91rem; line-height: 1.6; color: var(--ink);
+}
+.insight-kicker {
+  display: block; font-size: 0.64rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 0.3rem;
+}
+
+/* --- SVG ------------------------------------------------------------------ */
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis-tick line, .domain { stroke: var(--rule); }
+.axis-tick text { fill: var(--ink-soft); font-size: 12px; }
+.grid line { stroke: var(--grid); stroke-dasharray: 2 2; }
+.axis-label { fill: var(--ink-soft); font-size: 13px; font-weight: 600; }
+.annotation { font-size: 10px; fill: var(--accent); font-weight: 600; }
+.annotation-line { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 2; }
+
+/* --- Llegenda ------------------------------------------------------------- */
+.legend { display: flex; gap: 0.9rem; flex-wrap: wrap; margin-top: 1rem; font-size: 0.8rem; }
+.legend-item { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.legend-item.muted { opacity: 0.3; }
+.legend-swatch { width: 12px; height: 12px; border-radius: 2px; }
+
+/* --- Tooltip -------------------------------------------------------------- */
+.tooltip {
+  position: fixed; pointer-events: none; z-index: 1000; opacity: 0;
+  background: var(--ink); color: var(--paper); padding: 0.55rem 0.75rem;
+  border-radius: 4px; font-size: 0.8rem; max-width: 270px; line-height: 1.45;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.28); transition: opacity 0.1s;
+}
+.tooltip strong { font-family: "Fraunces", serif; }
+.tooltip .tt-row { color: #c8c2b8; }
+
+/* --- Diccionari ----------------------------------------------------------- */
+.dict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.dict-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.dict-table caption {
+  text-align: left; font-family: "Fraunces", serif; font-weight: 600;
+  font-size: 0.97rem; margin-bottom: 0.4rem;
+}
+.dict-table th {
+  text-align: left; padding: 0.4rem 0.45rem; border-bottom: 2px solid var(--ink);
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.dict-table td { padding: 0.42rem 0.45rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.role-pill {
+  display: inline-block; padding: 0.08rem 0.45rem; border-radius: 10px;
+  font-size: 0.68rem; font-weight: 600; white-space: nowrap;
+}
+.role-fet { background: #d8e6f0; color: #0072b2; }
+.role-dimensió { background: #e0f0e6; color: #009e73; }
+.dict-grain { font-size: 0.78rem; color: var(--ink-soft); font-style: italic; margin-bottom: 0.75rem; }
+
+/* --- Reflexió i peu ------------------------------------------------------- */
+section.reflection { padding: 3.5rem 0 2rem; border-top: 1px solid var(--rule); scroll-margin-top: 24px; }
+footer { padding: 2rem 0 4rem; border-top: 1px solid var(--rule); font-size: 0.8rem; color: var(--ink-soft); }
+footer a { color: var(--accent); }
+
+/* --- Accessibilitat ------------------------------------------------------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+a:focus-visible, button:focus-visible, select:focus-visible,
+input:focus-visible, .legend-item:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}
+.loading { text-align: center; padding: 4rem; color: var(--ink-soft); font-style: italic; }
+.spinner {
+  width: 30px; height: 30px; border: 3px solid var(--rule);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.75s linear infinite; margin: 0 auto 1.2rem;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--rule); } }
+.error-box {
+  max-width: 60ch; margin: 2rem auto; padding: 1.5rem; border-radius: 4px;
+  background: #fbeae6; border: 1px solid var(--accent); color: var(--ink);
+}
+
+/* --- Botons de control per chart-card (fullscreen + download) ------------- */
+.chart-controls {
+  display: flex; gap: 0.35rem;
+  position: absolute; top: 1.1rem; right: 1.1rem;
+  opacity: 0; transition: opacity 0.18s; z-index: 10;
+}
+.chart-card:hover .chart-controls,
+.chart-card:focus-within .chart-controls { opacity: 1; }
+.ctrl-btn {
+  background: var(--paper-2); border: 1px solid var(--rule); border-radius: 3px;
+  padding: 0.22rem 0.5rem; font-size: 0.71rem; cursor: pointer;
+  color: var(--ink-soft); font-family: inherit; line-height: 1.4;
+  transition: color 0.14s, border-color 0.14s;
+}
+.ctrl-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
+
+/* --- Modal fullscreen ----------------------------------------------------- */
+#chart-modal {
+  display: none; position: fixed; inset: 0; z-index: 10000;
+  background: rgba(28,26,23,0.85); align-items: center; justify-content: center;
+  padding: 2rem;
+}
+#chart-modal.open { display: flex; }
+#chart-modal-inner {
+  background: var(--paper); border-radius: 6px;
+  padding: 2rem 2rem 1.5rem; max-width: 95vw; max-height: 95vh;
+  overflow: auto; position: relative; min-width: 480px; width: 100%;
+}
+#chart-modal-title {
+  font-family: "Fraunces", serif; font-size: 1.1rem; font-weight: 700;
+  margin: 0 0 1rem; color: var(--ink); padding-right: 2rem;
+}
+#chart-modal-close {
+  position: absolute; top: 0.9rem; right: 1.1rem;
+  background: none; border: none; font-size: 1.5rem;
+  cursor: pointer; color: var(--ink-soft); line-height: 1; padding: 0.1rem 0.4rem;
+}
+#chart-modal-close:hover { color: var(--ink); }
+#chart-modal-content svg { width: 100%; height: auto; max-height: 78vh; }
+
+/* --- Cerca sidebar -------------------------------------------------------- */
+.sidebar-search {
+  display: flex; align-items: center; gap: 0.4rem;
+  background: var(--paper-2); border: 1px solid var(--rule);
+  border-radius: 3px; padding: 0.32rem 0.6rem;
+  transition: border-color 0.15s;
+}
+.sidebar-search:focus-within { border-color: var(--accent); }
+.sidebar-search input {
+  border: none; background: transparent; font-family: inherit;
+  font-size: 0.84rem; color: var(--ink); flex: 1; outline: none; min-width: 0;
+}
+.sidebar-search input::placeholder { color: var(--ink-soft); }
+.search-icon { color: var(--ink-soft); font-size: 0.82rem; flex-shrink: 0; }
+
+/* --- Botons pas d'any ‹ › ------------------------------------------------ */
+.year-step-row { display: flex; align-items: center; gap: 0.3rem; }
+.year-step-btn {
+  background: var(--paper-2); border: 1px solid var(--rule); border-radius: 3px;
+  padding: 0.22rem 0.55rem; font-size: 0.9rem; cursor: pointer;
+  color: var(--ink); font-family: inherit; flex-shrink: 0; line-height: 1.4;
+  transition: border-color 0.14s;
+}
+.year-step-btn:hover { border-color: var(--ink-soft); }
+.year-step-row input[type="range"] { flex: 1; }
+
+/* --- Troballes clau (hero) ------------------------------------------------ */
+.key-findings {
+  display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.4rem 0 0;
+  border-top: 1px solid var(--rule); padding-top: 1rem;
+}
+.kf-item {
+  display: flex; flex-direction: column; gap: 0.1rem;
+  padding: 0.6rem 1rem 0.6rem 0; min-width: 9rem;
+  border-right: 1px solid var(--rule);
+}
+.kf-item:last-child { border-right: none; }
+.kf-num {
+  font-family: "Fraunces", serif; font-size: 1.6rem; font-weight: 900;
+  color: var(--ink); line-height: 1.05; letter-spacing: -0.02em;
+}
+.kf-label {
+  font-size: 0.76rem; color: var(--ink-soft); line-height: 1.35; max-width: 14ch;
+}
+
+/* --- Handle de redimensionat del sidebar (fixed, segueix la var CSS) ------ */
+.sidebar-resizer {
+  position: fixed; top: 0; left: var(--sidebar-w);
+  width: 6px; height: 100vh;
+  cursor: col-resize; background: transparent;
+  border-left: 1px solid var(--rule);
+  transition: background 0.15s, border-color 0.15s;
+  z-index: 99;
+}
+.sidebar-resizer:hover        { background: var(--accent); opacity: 0.35; }
+.sidebar-resizer.is-dragging  { background: var(--accent); opacity: 0.55; }
+
+/* --- Responsivitat -------------------------------------------------------- */
+
+/* Mòbil petit (< 600px) */
+@media (max-width: 600px) {
+  .sidebar {
+    position: relative; height: auto; width: 100% !important;
+    flex-direction: row; flex-wrap: wrap;
+    border-right: none; border-bottom: 1px solid var(--rule);
+    gap: 0.75rem; padding: 0.75rem 1rem; transition: none;
+  }
+  .sidebar-brand, .sidebar-nav { display: none; }
+  .sidebar-filters, .sidebar-stats { min-width: 200px; flex: 1; }
+  .sidebar-resizer, .sidebar-toggle { display: none; }
+  .content { margin-left: 0; padding: 1rem 0.9rem; }
+  header.hero { margin-left: -0.9rem; margin-right: -0.9rem; padding-left: 0.9rem; padding-right: 0.9rem; }
+  .chart-card { padding: 1.2rem 1rem; }
+  .dict-grid { grid-template-columns: 1fr; }
+  .kf-item { min-width: 6rem; }
+  .chart-controls { opacity: 1; }
+  body.sidebar-collapsed .content { margin-left: 0 !important; }
+}
+
+/* Tauleta / portàtil estret (600–900px) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .sidebar {
+    position: relative; height: auto; width: 100% !important;
+    flex-direction: row; flex-wrap: wrap;
+    border-right: none; border-bottom: 1px solid var(--rule);
+    gap: 1rem; padding: 1rem 1.25rem; transition: none;
+  }
+  .sidebar-inner { flex-direction: row; flex-wrap: wrap; gap: 1rem; }
+  .sidebar-brand, .sidebar-nav, .sidebar-filters, .sidebar-stats { min-width: 220px; flex: 1; }
+  .sidebar-resizer, .sidebar-toggle { display: none; }
+  .content { margin-left: 0; padding: 1.5rem 1.25rem; }
+  header.hero { margin-left: -1.25rem; margin-right: -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+  .dict-grid { grid-template-columns: 1fr; }
+  .chart-controls { opacity: 1; }
+  .kf-item { min-width: 7rem; }
+  body.sidebar-collapsed .content { margin-left: 0 !important; }
+}
+
+/* Portàtil mig (901–1300px) */
+@media (min-width: 901px) and (max-width: 1300px) {
+  :root { --sidebar-w: 228px; }
+  .sidebar { padding: 1.1rem 0.9rem; gap: 1.2rem; }
+  .content { padding: 2rem 1.75rem 4rem; }
+}
+
+/* Projector / pantalla gran (> 1600px) */
+@media (min-width: 1600px) {
+  .content {
+    max-width: 1120px;
+    margin-left: max(calc(var(--sidebar-w) + 6px), calc((100vw - 1120px) / 2));
+    padding: 3rem 4rem 5rem;
+  }
+  section.axis h2 { font-size: 2.9rem; }
+  .chart-title { font-size: 1.3rem; }
+  .axis-tick text { font-size: 13px; }
+  .axis-label { font-size: 14px; }
+}
+
+/* Pantalla molt gran (> 2000px) */
+@media (min-width: 2000px) {
+  :root { --sidebar-w: 320px; }
+  .content {
+    max-width: 1400px;
+    margin-left: max(calc(var(--sidebar-w) + 6px), calc((100vw - 1400px) / 2));
+  }
+}
+
+/* --- Container queries: text i gràfics escalen amb l'ample del content ---- */
+@container main-content (max-width: 600px) {
+  .chart-title     { font-size: 1rem; }
+  .chart-sub       { font-size: 0.82rem; }
+  .axis-intro      { font-size: 0.96rem; }
+  section.axis h2  { font-size: 1.6rem; }
+  .chart-card      { padding: 1.1rem 0.9rem; }
+  .kf-num          { font-size: 1.3rem; }
+  .dict-grid       { grid-template-columns: 1fr; }
+}
+@container main-content (min-width: 601px) and (max-width: 860px) {
+  .chart-title     { font-size: 1.08rem; }
+  section.axis h2  { font-size: clamp(1.6rem, 3.5cqw, 2.3rem); }
+}
+@container main-content (min-width: 1000px) {
+  .chart-title     { font-size: 1.25rem; }
+  section.axis h2  { font-size: clamp(2.2rem, 3cqw, 2.9rem); }
+  .axis-intro      { font-size: 1.08rem; }
+  .stat-num        { font-size: 1.6rem; }
+}
+
+/* --- Secció d'introducció ------------------------------------------------- */
+.intro-section {
+  padding: 3rem 0 2.5rem;
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 24px;
+}
+.intro-section h2 {
+  font-size: clamp(1.85rem, 3.8vw, 2.7rem); margin: 0.2rem 0 0.8rem;
+  font-weight: 700; letter-spacing: -0.01em; max-width: 24ch;
+}
+
+/* --- Impressió ------------------------------------------------------------ */
+@media print {
+  .sidebar, .chart-controls, #tooltip, #chart-modal,
+  #loading-overlay, .btn-animate, .filter-reset,
+  #active-filter-pill { display: none !important; }
+  .app-shell { display: block; }
+  .content { max-width: 100%; padding: 0; box-sizing: border-box; }
+  .chart-card { break-inside: avoid; box-shadow: none; border-color: #ccc; }
+  section.axis { break-inside: avoid; }
+  body { background: white; color: black; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  svg { max-height: 400px; }
+}
+</style>
+</head>
+<body>
+
+<a href="#intro" class="sr-only">Salta al contingut principal</a>
+
+<!-- APP SHELL: sidebar fixa + contingut -->
+<div class="app-shell">
+
+  <!-- ============================================================
+       SIDEBAR — navegació + filtres + estadístiques en viu
+       ============================================================ -->
+  <aside class="sidebar" id="sidebar" aria-label="Panell de control">
+    <div class="sidebar-inner">
+
+    <div class="sidebar-brand">
+      <p class="kicker">La bombolla de la IA</p>
+      <p>Explorador interactiu</p>
+    </div>
+
+    <nav aria-label="Seccions de la visualització">
+      <p class="sidebar-label">Seccions</p>
+      <ul class="sidebar-nav">
+        <li><a href="#intro">Introducció</a></li>
+        <li><a href="#axis1">01 · Creixement</a></li>
+        <li><a href="#axis2">02 · Energia</a></li>
+        <li><a href="#axis3">03 · Economia</a></li>
+        <li class="nav-sep"><a href="#reflection">Conclusió</a></li>
+        <li><a href="#dictionary">Metodologia</a></li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-filters" role="region" aria-label="Filtres globals de la visualització">
+      <p class="sidebar-label">Filtres</p>
+
+      <div class="filter-group">
+        <label for="f-search">Cerca model o org.</label>
+        <div class="sidebar-search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input type="search" id="f-search" placeholder="GPT-4, OpenAI…"
+                 aria-label="Cerca per nom de model o organització" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label for="f-year">Any màxim: <span class="year-readout" id="year-readout">2026</span></label>
+        <div class="year-step-row">
+          <button class="year-step-btn" id="year-prev" aria-label="Any anterior">‹</button>
+          <input type="range" id="f-year" min="2010" max="2026" value="2026" step="1"
+                 aria-label="Filtre d'any màxim">
+          <button class="year-step-btn" id="year-next" aria-label="Any següent">›</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <label for="f-domain">Domini</label>
+        <select id="f-domain" aria-label="Filtra per domini d'aplicació">
+          <option value="all">Tots els dominis</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="f-confidence">Confiança mínima</label>
+        <select id="f-confidence" aria-label="Filtra per nivell de confiança">
+          <option value="0">Totes les estimacions</option>
+          <option value="1">Speculative o superior</option>
+          <option value="2">Likely o superior</option>
+          <option value="3">Només Confident</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="f-frontier">Abast</label>
+        <select id="f-frontier" aria-label="Filtra models frontera">
+          <option value="all">Tots els models</option>
+          <option value="frontier">Només models frontera</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button class="filter-reset" id="reset-filters" aria-label="Reinicia tots els filtres">↺ Reinicia</button>
+        <button class="btn-animate" id="btn-animate" aria-label="Anima l'evolució temporal">▶ Anima</button>
+      </div>
+
+      <div id="active-filter-pill" role="button" tabindex="0"
+           aria-label="Filtrant per organització — clica per eliminar">
+      </div>
+    </div>
+
+    <div class="sidebar-stats" aria-live="polite" aria-atomic="true">
+      <p class="sidebar-label">Selecció actual</p>
+      <div class="stat-row">
+        <span class="stat-num" id="stat-models">—</span>
+        <span class="stat-desc">models</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-num" id="stat-orgs">—</span>
+        <span class="stat-desc">organitzacions</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-num" id="stat-countries">—</span>
+        <span class="stat-desc">països</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-num" id="stat-compute">—</span>
+        <span class="stat-desc">màx. còmput</span>
+      </div>
+    </div><!-- /sidebar-inner -->
+
+  </aside><!-- /sidebar -->
+
+  <!-- Botó toggle FORA del sidebar (fixed, sempre clicable) -->
+  <button class="sidebar-toggle" id="sidebar-toggle"
+          aria-label="Col·lapsar panell de control" aria-expanded="true"
+          title="Col·lapsar / Expandir">‹</button>
+
+  <!-- Handle de redimensionat (arrossegable) -->
+  <div class="sidebar-resizer" id="sidebar-resizer" aria-hidden="true" title="Arrossega per ajustar l'amplada del panell"></div>
+
+  <!-- ============================================================
+       CONTINGUT PRINCIPAL
+       ============================================================ -->
+  <div class="content">
+
+    <!-- HERO (ara dins el content perquè la sidebar sigui full-height) -->
+    <header class="hero">
+      <p class="kicker">Visualització de dades · UOC · Màster en Ciència de Dades</p>
+      <h1>És la intel·ligència artificial una <em>bombolla</em>?</h1>
+      <p class="standfirst">
+        En quinze anys, el còmput per entrenar un model d'IA s'ha multiplicat per mil milions.
+        Tres eixos de dades — creixement computacional, empremta energètica i inversió global —
+        per preguntar-se si aquest ritme és sostenible i qui el controla.
+      </p>
+      <p class="byline">
+        Gerard Ginés Pérez · Juny 2026 · Fonts: Epoch AI (CC-BY-4.0), Our World in Data (IEA, Stanford HAI AI Index)
+      </p>
+      <div class="key-findings" aria-label="Troballes clau">
+        <div class="kf-item"><span class="kf-num">×10⁹</span><span class="kf-label">creixement de còmput en 11 anys</span></div>
+        <div class="kf-item"><span class="kf-num">&gt;90%</span><span class="kf-label">capacitat GPU concentrada als EUA</span></div>
+        <div class="kf-item"><span class="kf-num">5 org.</span><span class="kf-label">controlen la frontera de models</span></div>
+        <div class="kf-item"><span class="kf-num">×40</span><span class="kf-label">energia per entrenar GPT-3→GPT-4</span></div>
+      </div>
+    </header>
+
+    <!-- LOADING OVERLAY — desapareix quan les dades han carregat -->
+    <div id="loading-overlay" style="text-align:center;padding:6rem 2rem;color:var(--ink-soft)" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p style="font-family:'Fraunces',serif;font-size:1.1rem;margin:0">Carregant 3.500+ models d'IA…</p>
+      <p style="font-size:0.85rem;margin:0.5rem 0 0">Pot trigar uns segons la primera vegada.</p>
+    </div>
+
+    <!-- INTRODUCCIÓ -->
+    <section class="intro-section" id="intro">
+      <p class="axis-num">INTRODUCCIÓ</p>
+      <h2>Per què estudiar la IA com a fenomen de dades?</h2>
+      <p class="axis-intro">
+        Des de 2012, el còmput per entrenar un model d'intel·ligència artificial s'ha duplicat
+        cada sis mesos. El 2023, GPT-4 va consumir uns 50 GWh d'energia — equivalent al consum
+        anual de 4.500 llars europees — per a un únic entrenament. La inversió mundial en empreses
+        d'IA va superar els 90.000 milions de dòlars el 2024, concentrada en un grapat de països i
+        organitzacions. Aquests números plantegen una pregunta legítima: és tot això sostenible,
+        o estem davant d'una nova bombolla tecnològica?
+      </p>
+      <p class="axis-intro">
+        Aquesta visualització no respon la pregunta — les dades no ho permeten. El que sí que fa
+        és presentar tres eixos quantitatius extrets de fonts obertes verificades:
+        <strong>creixement computacional</strong> (Epoch AI, 3.500+ models),
+        <strong>empremta energètica</strong> (IEA via Our World in Data) i
+        <strong>concentració econòmica i geogràfica</strong> (Stanford HAI AI Index).
+        Cadascun d'ells, per separat, il·lumina una part del fenomen. Junts, suggereixen
+        un ritme de creixement que pocs sistemes naturals o econòmics han sostingut sense ruptura.
+      </p>
+    </section>
+
+    <!-- EIX 1: CREIXEMENT COMPUTACIONAL -->
+    <section class="axis" id="axis1">
+      <p class="axis-num">EIX 01</p>
+      <h2>El creixement que no s'atura</h2>
+      <p class="axis-intro">
+        Cada punt és un model d'IA. L'eix vertical, en escala logarítmica, mesura el còmput
+        d'entrenament: cada graó multiplica per deu. Si el creixement fos lineal, veuríem un
+        núvol pla. El que veiem és una escalada que cobreix vint ordres de magnitud.
+        <strong>Prova d'usar el filtre d'any o de clicar els dominis per explorar.</strong>
+      </p>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q1 · Q2 — Segueix el còmput un creixement exponencial?</p>
+        <p class="chart-title">El creixement exponencial del còmput</p>
+        <p class="chart-sub">Escala logarítmica (FLOP). Opacitat = nivell de confiança. Cercles grans = models frontera. Anotacions: moments clau de la historia.</p>
+        <div id="chart-compute-time"></div>
+        <div class="legend" id="legend-domains" role="group" aria-label="Llegenda de dominis — clica per filtrar"></div>
+        <div class="insight-box">
+          <strong class="insight-kicker">Descoberta</strong>
+          Des d'AlexNet (2012) fins a GPT-4 (2023), el còmput d'entrenament s'ha multiplicat
+          per 10⁹ — mil milions de vegades en onze anys. Cap tecnologia industrial havia crescut
+          mai tan ràpidament. La tendència no mostra signes de saturació.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q3 — Com es relaciona escala i eficiència?</p>
+        <p class="chart-title">Escala vs. eficiència: un equilibri canviant</p>
+        <p class="chart-sub">Relació log-log entre còmput i paràmetres. La línia diagonal indica l'eficiència típica (mediana). Per sobre: models compute-intensius. Per sota: models paràmetre-eficients.</p>
+        <div id="chart-compute-params"></div>
+      </div>
+    </section>
+
+    <!-- EIX 2: ENERGIA I INFRAESTRUCTURA -->
+    <section class="axis" id="axis2">
+      <p class="axis-num">EIX 02</p>
+      <h2>L'empremta física d'allò intangible</h2>
+      <p class="axis-intro">
+        Els models no viuen al núvol: viuen en naus plenes de GPU que consumeixen
+        l'electricitat de ciutats senceres. Aquí veiem on es concentra aquesta infraestructura
+        i com el consum dels centres de dades creix sense aturar-se.
+      </p>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q4 — Com es distribueix la capacitat de GPU al món?</p>
+        <p class="chart-title">El poder de la GPU és, en realitat, un mapa dels EUA</p>
+        <p class="chart-sub">Mida del cercle proporcional a la potència total (MW) per país. El ranking de la dreta mostra la desproporció. Passa el cursor sobre els cercles per als detalls.</p>
+        <div id="chart-cluster-map"></div>
+        <div class="insight-box">
+          <strong class="insight-kicker">Descoberta</strong>
+          Més del 90% de la capacitat de GPU d'IA de frontera documentada es troba als EUA.
+          La resta del món — incloent-hi la Xina — suma menys del 10%. No és un mercat global:
+          és una infraestructura nacional nord-americana finançada per cinc empreses privades.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q6 — Quanta energia consumeix entrenar un model d'IA?</p>
+        <p class="chart-title">De MWh a GWh: l'energia d'entrenament s'ha multiplicat per 40.000</p>
+        <p class="chart-sub">Cada cercle és un model. Mida proporcional als paràmetres (B). Eix Y: energia total d'entrenament (GWh, escala log). Font: IEA «Energy &amp; AI» 2025, Epoch AI, Patterson et al. 2021.</p>
+        <div id="chart-training-energy"></div>
+        <div class="insight-box">
+          <strong class="insight-kicker">Descoberta</strong>
+          GPT-3 (2020) va consumir 1,3 GWh per entrenar — equivalent a l'energia anual de 120 llars. GPT-4 (2023) va consumir-ne uns 50 GWh — 4.500 llars durant un any sencer. En menys de 3 anys, el cost energètic d'un model de frontera s'ha multiplicat per 40.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q5 — Com evoluciona el consum elèctric dels centres de dades?</p>
+        <p class="chart-title">La demanda elèctrica dels centres de dades s'accelera</p>
+        <p class="chart-sub">Percentatge de la demanda elèctrica total per regió (2015–2025). <strong>Valors 2015–2019 i 2021–2022: estimats a partir de l'Informe IEA Energia &amp; IA (2025) i LBNL Data Center Energy Usage Report (2024).</strong> Valors 2020, 2023-2025: OWID/IEA.</p>
+        <div id="chart-energy-time"></div>
+        <div class="legend" id="legend-energy" role="group" aria-label="Llegenda de regions energètiques"></div>
+      </div>
+    </section>
+
+    <!-- EIX 3: ECONOMIA I BOMBOLLA -->
+    <section class="axis" id="axis3">
+      <p class="axis-num">EIX 03</p>
+      <h2>El cost de seguir el ritme</h2>
+      <p class="axis-intro">
+        Entrenar un model frontera s'ha convertit en una inversió de centenars de milions.
+        Aquí explorem com ha crescut aquest cost, qui pot permetre's pagar-lo, i si
+        l'ecosistema s'obre o es tanca a mesura que les apostes pugen.
+        <strong>Clica una barra al gràfic de concentració per filtrar tots els gràfics per aquella organització.</strong>
+      </p>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q7 — Com ha evolucionat el cost d'entrenar models frontera?</p>
+        <p class="chart-title">Entrenar GPT-4 costa el que costaria 10.000 cotxes</p>
+        <p class="chart-sub">Escala logarítmica (USD de 2023). Només models amb cost estimat publicat (~6% del total). L'opacitat reduïda dels punts és, per si mateixa, una troballa: el sector és opac en les xifres que permetrien avaluar la seva sostenibilitat.</p>
+        <div id="chart-cost-time"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q8 — Correlacionen la inversió en noves empreses i la publicació de models?</p>
+        <p class="chart-title">Inversió i producció de models: dues velocitats</p>
+        <p class="chart-sub">Barres: models d'IA publicats per any (eix esquerre, responen als filtres). Línies: empreses d'IA fundades per país (eix dret; OWID/Stanford HAI). La divergència a partir de 2022: els models s'acceleren mentre la creació d'empreses s'estabilitza — consolidació del mercat.</p>
+        <div id="chart-investment"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q10 — Quines organitzacions concentren la producció de models? <em style="color:var(--ink-soft);font-style:normal;font-weight:400;font-size:0.85em">(clica per filtrar)</em></p>
+        <p class="chart-title">5 empreses, 40% dels models — la geometria del poder</p>
+        <p class="chart-sub">Top 15 organitzacions per nombre de models documentats. Color: tipus d'entitat. Percentatge del total a cada barra. <strong>Clica per filtrar tots els gràfics per aquella organització.</strong></p>
+        <div id="chart-concentration"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-controls"><button class="ctrl-btn fs-btn" title="Pantalla completa">⛶</button><button class="ctrl-btn dl-btn" title="Descarregar SVG">↓ SVG</button></div>
+        <p class="chart-question">Q9 — L'ecosistema s'obre o es tanca al llarg del temps?</p>
+        <p class="chart-title">La frontera s'ha privatitzat</p>
+        <p class="chart-sub">Proporció de models per tipus d'accés, acumulats per any (des de 2015).</p>
+        <div id="chart-openclosed"></div>
+        <div class="legend" id="legend-access" role="group" aria-label="Llegenda de tipus d'accés"></div>
+        <div class="insight-box">
+          <strong class="insight-kicker">Descoberta</strong>
+          El 2015, la majoria de models eren oberts o acadèmics. El 2024, l'accés tancat
+          (API propietària + no publicat) domina la frontera. El cost d'entrenament ha
+          superat les possibilitats de la recerca pública: la frontera s'ha privatitzat.
+        </div>
+      </div>
+    </section>
+
+    <!-- CONCLUSIÓ I REFLEXIÓ (ara ABANS de metodologia) -->
+    <section class="reflection" id="reflection">
+      <p class="axis-num">CONCLUSIÓ I REFLEXIÓ</p>
+      <h2>Què ens diuen les dades?</h2>
+      <p class="axis-intro">
+        El creixement del còmput és inequívocament exponencial: de 10⁶ FLOP (dècada de 1950)
+        a 10²⁵ FLOP (GPT-4, 2023), sense cap senyal de saturació. El cost segueix la mateixa
+        corba: GPT-3 (2020) costà uns 4,6 M USD; GPT-4 (2023) costà uns 78 M USD — un factor
+        de 17× en tres anys. El 2024, les empreses d'IA fundades als EUA superen en nombre
+        totes les de la Xina, Europa i la resta del món juntes.
+      </p>
+      <p class="axis-intro">
+        Que tot això sigui una "bombolla" depèn de si el valor generat justifica la inversió —
+        una pregunta que les dades plantegen però no resolen. El que sí que mostren és
+        concentració extrema: menys del 5% de les organitzacions produeixen més del 60% dels
+        models de frontera, tots els quals requereixen infraestructura que cap universitat pot
+        finançar. Quan el cost d'un model de frontera superi el PIB d'un país de renda mitjana,
+        qui mantindrà el control?
+      </p>
+      <p class="axis-intro" style="font-size:0.9rem;">
+        <strong>Limitacions:</strong> les estimacions de còmput tenen factors d'incertesa de fins a
+        30× (codificats per opacitat); les dades de cost i energia són escasses (6% i 22%
+        respectivament); el biaix de publicació afavoreix els models occidentals i d'indústria.
+        <strong>Accessibilitat:</strong> paleta Okabe-Ito apta per a daltonisme, navegació per
+        teclat, etiquetes ARIA i alternatives textuals descriptives per a cada gràfic.
+      </p>
+    </section>
+
+    <!-- METODOLOGIA (al final) -->
+    <section class="axis" id="dictionary">
+      <p class="axis-num">METODOLOGIA</p>
+      <h2>Diccionari de variables: fets i dimensions</h2>
+      <p class="axis-intro">
+        Seguint el modelatge dimensional, distingim els <strong>fets</strong> (allò que es mesura:
+        numèric, agregable) de les <strong>dimensions</strong> (allò que contextualitza: el qui,
+        on, quan i de quin tipus). Aquesta distinció estructura totes les visualitzacions anteriors.
+      </p>
+      <div class="dict-grid" id="dict-container"></div>
+    </section>
+
+    <footer>
+      <p><strong>La bombolla de la IA</strong> · Gerard Ginés Pérez · UOC, juny 2026.</p>
+      <p>
+        Dades: <a href="https://epoch.ai/data/ai-models">Epoch AI — All AI Models</a> ·
+        <a href="https://epoch.ai/data/data-centers">Data Centers</a> ·
+        <a href="https://ourworldindata.org/artificial-intelligence">Our World in Data</a> (IEA, Stanford HAI AI Index).
+        Llicències CC-BY-4.0 / CC-BY. Codi sota llicència MIT.
+      </p>
+    </footer>
+
+  </div><!-- /content -->
+</div><!-- /app-shell -->
+
+<div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+
+<script src="js/dictionary.js"></script>
+<script src="js/data.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/main.js"></script>
+
+<div id="chart-modal" role="dialog" aria-modal="true" aria-label="Gràfic en pantalla completa">
+  <div id="chart-modal-inner">
+    <p id="chart-modal-title"></p>
+    <button id="chart-modal-close" aria-label="Tancar">×</button>
+    <div id="chart-modal-content"></div>
+  </div>
+</div>
+
+</body>
+</html>
